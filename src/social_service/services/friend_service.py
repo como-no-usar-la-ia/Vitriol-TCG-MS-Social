@@ -61,7 +61,18 @@ class FriendService:
         )
 
     async def reject_request(self, sender: UUID, receiver: UUID) -> None:
-        """Rechaza (y elimina) la solicitud pendiente."""
+        """Rechaza (y elimina) la solicitud pendiente.
+
+        Solo el receptor original puede rechazar. El emisor debe usar `cancel_request`.
+        """
+        friendship = await self._repo.get_friendship(sender, receiver)
+        if friendship is None or friendship.status != "pending":
+            raise NotRequestRecipientError
+
+        # action_user_id == receiver significa que el caller es el emisor original.
+        if friendship.action_user_id == receiver:
+            raise NotRequestSenderError
+
         await self._repo.delete_friendship(sender, receiver)
 
     async def cancel_request(self, sender: UUID, target: UUID) -> None:

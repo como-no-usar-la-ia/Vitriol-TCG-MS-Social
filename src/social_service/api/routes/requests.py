@@ -55,7 +55,18 @@ async def reject_request(
     friend_service: FriendServiceDep,
 ):
     """Rechazar solicitud de amistad entrante."""
-    await friend_service.reject_request(sender_id, user_id)
+    try:
+        await friend_service.reject_request(sender_id, user_id)
+    except NotRequestRecipientError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No sos el destinatario de esta solicitud",
+        ) from exc
+    except NotRequestSenderError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sos el emisor: usá DELETE /requests/{target_id} para cancelar",
+        ) from exc
 
 
 @router.delete("/{target_id}", status_code=status.HTTP_204_NO_CONTENT)

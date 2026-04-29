@@ -136,6 +136,58 @@ class TestRejectRequest:
         friendship = await friend_service.send_request(sender, receiver)
         assert friendship.status == "pending"
 
+    @pytest.mark.asyncio
+    async def test_reject_by_third_party_raises(self, friend_service):
+        """Un tercero no puede rechazar una solicitud entre otros dos usuarios."""
+        from social_service.services.friend_service import NotRequestRecipientError
+
+        sender = make_user_id()
+        receiver = make_user_id()
+        impostor = make_user_id()
+        await friend_service.send_request(sender, receiver)
+        with pytest.raises(NotRequestRecipientError):
+            await friend_service.reject_request(sender, impostor)
+        # La solicitud sigue existiendo
+        assert any(
+            str(f.user_id_1) == str(sender) or str(f.user_id_2) == str(sender)
+            for f in await friend_service.get_pending_received(receiver)
+        )
+
+    @pytest.mark.asyncio
+    async def test_reject_by_original_sender_raises(self, friend_service):
+        """El emisor original no puede 'rechazar' su propia solicitud (debe cancelar)."""
+        from social_service.services.friend_service import NotRequestSenderError
+
+        sender = make_user_id()
+        receiver = make_user_id()
+        await friend_service.send_request(sender, receiver)
+        # El sender se autentica e intenta rechazar pasando el id del receiver en el path:
+        # equivale a reject_request(receiver_path, caller=sender).
+        with pytest.raises(NotRequestSenderError):
+            await friend_service.reject_request(receiver, sender)
+
+    @pytest.mark.asyncio
+    async def test_reject_nonexistent_request_raises(self, friend_service):
+        from social_service.services.friend_service import NotRequestRecipientError
+
+        sender = make_user_id()
+        receiver = make_user_id()
+        with pytest.raises(NotRequestRecipientError):
+            await friend_service.reject_request(sender, receiver)
+
+    @pytest.mark.asyncio
+    async def test_reject_does_not_delete_accepted_friendship(self, friend_service):
+        """reject sobre una friendship aceptada no la borra (solo aplica a pending)."""
+        from social_service.services.friend_service import NotRequestRecipientError
+
+        sender = make_user_id()
+        receiver = make_user_id()
+        await friend_service.send_request(sender, receiver)
+        await friend_service.accept_request(sender, receiver)
+        with pytest.raises(NotRequestRecipientError):
+            await friend_service.reject_request(sender, receiver)
+        assert await friend_service.are_friends(sender, receiver) is True
+
 
 class TestCancelRequest:
     """Cancelación de solicitudes enviadas."""
