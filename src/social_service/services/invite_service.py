@@ -1,6 +1,6 @@
 """Lógica de negocio para códigos de invitación."""
 
-import random
+import secrets
 import string
 from uuid import UUID
 
@@ -11,10 +11,13 @@ from social_service.db.repository import SocialRepository
 _settings = get_settings()
 
 _CHARSET = string.ascii_uppercase + string.digits
+_MAX_CODE_GENERATION_ATTEMPTS = 10
 
 
 def _generate_code() -> str:
-    suffix = "".join(random.choices(_CHARSET, k=_settings.invite_code_length))
+    suffix = "".join(
+        secrets.choice(_CHARSET) for _ in range(_settings.invite_code_length)
+    )
     return f"{_settings.invite_code_prefix}{suffix}"
 
 
@@ -38,10 +41,11 @@ class InviteService:
         return await self._repo.deactivate_and_replace_invite_code(user_id, code)
 
     async def _unique_code(self) -> str:
-        """Genera un código que no exista en DB (colisión improbable pero prevenida)."""
-        for _ in range(10):
+        """Genera un código que no exista en DB. Reintenta ante colisión."""
+        for _ in range(_MAX_CODE_GENERATION_ATTEMPTS):
             candidate = _generate_code()
-            # La unicidad del código la garantiza el UNIQUE constraint en DB.
-            # Si hay colisión, el commit lanzará IntegrityError — reintentamos.
-            return candidate
-        raise RuntimeError("No se pudo generar un código único en 10 intentos")
+            if await self._repo.get_invite_code_by_code(candidate) is None:
+                return candidate
+        raise RuntimeError(
+            f"No se pudo generar un código único en {_MAX_CODE_GENERATION_ATTEMPTS} intentos"
+        )

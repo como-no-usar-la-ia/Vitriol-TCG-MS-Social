@@ -30,6 +30,12 @@ class SocialRepository:
         )
         return result.scalar_one_or_none()
 
+    async def get_invite_code_by_code(self, code: str) -> InviteCode | None:
+        result = await self._session.execute(
+            select(InviteCode).where(InviteCode.code == code)
+        )
+        return result.scalar_one_or_none()
+
     async def create_invite_code(self, user_id: UUID, code: str) -> InviteCode:
         invite = InviteCode(id=uuid.uuid4(), user_id=user_id, code=code, is_active=True)
         self._session.add(invite)

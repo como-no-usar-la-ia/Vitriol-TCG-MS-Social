@@ -7,6 +7,7 @@ Cubre sección 12 de SOCIAL_SERVICE_SPEC.md:
 """
 
 import re
+import secrets
 
 import pytest
 
@@ -83,3 +84,43 @@ class TestRegenerateCode:
         current = await invite_service.get_or_create_code(user_id)
         assert current.code == regenerated.code
         assert current.code != original.code
+
+
+class TestUniqueCodeRetry:
+    """Reintento de generación ante colisiones contra el constraint UNIQUE."""
+
+    @pytest.mark.asyncio
+    async def test_unique_code_retries_on_collision(
+        self, invite_service, monkeypatch,
+    ):
+        """Si _generate_code produce un código ya existente, debe reintentar."""
+        user_a = make_user_id()
+        user_b = make_user_id()
+        first = await invite_service.get_or_create_code(user_a)
+
+        fresh_code = f"VIT-{secrets.token_hex(3).upper()}"
+        codes_iter = iter([first.code, fresh_code])
+        monkeypatch.setattr(
+            "social_service.services.invite_service._generate_code",
+            lambda: next(codes_iter),
+        )
+
+        invite_b = await invite_service.get_or_create_code(user_b)
+        assert invite_b.code == fresh_code
+
+    @pytest.mark.asyncio
+    async def test_unique_code_raises_after_exhausting_retries(
+        self, invite_service, monkeypatch,
+    ):
+        """Si todas las generaciones colisionan, lanza RuntimeError."""
+        user_a = make_user_id()
+        first = await invite_service.get_or_create_code(user_a)
+
+        monkeypatch.setattr(
+            "social_service.services.invite_service._generate_code",
+            lambda: first.code,
+        )
+
+        user_b = make_user_id()
+        with pytest.raises(RuntimeError, match="código único"):
+            await invite_service.get_or_create_code(user_b)
