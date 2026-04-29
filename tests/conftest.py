@@ -1,0 +1,86 @@
+"""Fixtures para Social Service tests.
+
+Tests contra PostgreSQL real (mismo DB que el resto de servicios en dev/test).
+"""
+
+import os
+from collections.abc import AsyncGenerator
+from uuid import UUID, uuid4
+
+os.environ["TESTING"] = "true"
+os.environ["ENVIRONMENT"] = "test"
+os.environ.setdefault(
+    "SOCIAL_DATABASE_URL",
+    "postgresql+asyncpg://__REDACTADO_URL_CON_CREDENCIAL_DE_MICROSERVICES_SEAR__@localhost:5432/mtcg",
+)
+
+# isort: split
+import pytest_asyncio  # noqa: E402
+
+# Importar Base compartida y registrar modelos social en metadata
+from mtcg_common.db.models import Base  # noqa: E402
+from social_service.db.models import Friendship, InviteCode, UserProfileCache  # noqa: F401, E402
+from sqlalchemy import text  # noqa: E402
+from sqlalchemy.ext.asyncio import (  # noqa: E402
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import NullPool  # noqa: E402
+
+TEST_DATABASE_URL = os.environ.get("SOCIAL_DATABASE_URL")
+
+_engine = None
+_session_factory = None
+
+
+def _ensure_engine():
+    global _engine, _session_factory
+    if _engine is None:
+        _engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+        _session_factory = async_sessionmaker(
+            _engine, class_=AsyncSession, expire_on_commit=False,
+        )
+    return _engine, _session_factory
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def setup_schema():
+    """Crea extensiones y tablas una vez por sesión."""
+    engine, _ = _ensure_engine()
+    async with engine.begin() as conn:
+        await conn.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
+        await conn.run_sync(Base.metadata.create_all)
+
+
+@pytest_asyncio.fixture
+async def db_session() -> AsyncGenerator[AsyncSession, None]:
+    """Sesión de DB para tests contra PostgreSQL real."""
+    _, session_factory = _ensure_engine()
+    async with session_factory() as session:
+        yield session
+
+
+@pytest_asyncio.fixture
+async def invite_service(db_session: AsyncSession):
+    """InviteService con sesión de test."""
+    from social_service.db.repository import SocialRepository
+    from social_service.services.invite_service import InviteService
+
+    repo = SocialRepository(db_session)
+    return InviteService(repo)
+
+
+@pytest_asyncio.fixture
+async def friend_service(db_session: AsyncSession):
+    """FriendService con sesión de test."""
+    from social_service.db.repository import SocialRepository
+    from social_service.services.friend_service import FriendService
+
+    repo = SocialRepository(db_session)
+    return FriendService(repo)
+
+
+def make_user_id() -> UUID:
+    """Genera un UUID que representa un usuario de test."""
+    return uuid4()
