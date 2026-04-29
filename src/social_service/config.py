@@ -4,8 +4,14 @@ import os
 from functools import lru_cache
 
 from mtcg_common.config import BaseServiceSettings
-from pydantic import Field
+from mtcg_common.security.config_validator import is_insecure_default
+from pydantic import Field, field_validator
 from pydantic_settings import SettingsConfigDict
+
+_VALID_JWT_ALGORITHMS = {"HS256", "HS384", "HS512"}
+_PROD_ENVIRONMENTS = {"production", "staging"}
+_MIN_JWT_SECRET_LENGTH_PROD = 32
+_MIN_INTERNAL_SECRET_LENGTH_PROD = 16
 
 
 class Settings(BaseServiceSettings):
@@ -78,6 +84,47 @@ class Settings(BaseServiceSettings):
         default_factory=lambda: os.environ.get("INTERNAL_API_SECRET", ""),
         description="Shared secret para auth inter-servicio (BFF → Social). Vacío = skip (dev).",
     )
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def _validate_jwt_secret(cls, v: str) -> str:
+        env = os.environ.get("ENVIRONMENT", "development")
+        if env in _PROD_ENVIRONMENTS:
+            if is_insecure_default(v):
+                raise ValueError(
+                    "SOCIAL_JWT_SECRET_KEY no puede usar el valor default en producción"
+                )
+            if len(v) < _MIN_JWT_SECRET_LENGTH_PROD:
+                raise ValueError(
+                    f"SOCIAL_JWT_SECRET_KEY debe tener al menos "
+                    f"{_MIN_JWT_SECRET_LENGTH_PROD} caracteres en producción (actual: {len(v)})"
+                )
+        return v
+
+    @field_validator("jwt_algorithm")
+    @classmethod
+    def _validate_jwt_algorithm(cls, v: str) -> str:
+        if v not in _VALID_JWT_ALGORITHMS:
+            raise ValueError(
+                f"jwt_algorithm debe ser uno de {sorted(_VALID_JWT_ALGORITHMS)}, recibido: {v!r}"
+            )
+        return v
+
+    @field_validator("internal_api_secret")
+    @classmethod
+    def _validate_internal_api_secret(cls, v: str) -> str:
+        env = os.environ.get("ENVIRONMENT", "development")
+        if env in _PROD_ENVIRONMENTS:
+            if not v or is_insecure_default(v):
+                raise ValueError(
+                    "INTERNAL_API_SECRET es obligatorio en producción"
+                )
+            if len(v) < _MIN_INTERNAL_SECRET_LENGTH_PROD:
+                raise ValueError(
+                    f"INTERNAL_API_SECRET debe tener al menos "
+                    f"{_MIN_INTERNAL_SECRET_LENGTH_PROD} caracteres en producción (actual: {len(v)})"
+                )
+        return v
 
 
 @lru_cache
