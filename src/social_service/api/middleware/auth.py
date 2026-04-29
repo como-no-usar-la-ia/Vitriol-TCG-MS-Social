@@ -16,7 +16,8 @@ _PUBLIC_PATHS = (
     "/docs",
     "/redoc",
     "/openapi.json",
-    "/internal/",
+    # /internal/* protegido por verify_internal_token via X-Internal-Token,
+    # no por JWT de usuario.
 )
 
 

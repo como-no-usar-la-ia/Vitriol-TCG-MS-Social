@@ -71,6 +71,14 @@ class Settings(BaseServiceSettings):
     invite_code_prefix: str = "VIT-"
     invite_code_length: int = 6
 
+    # Override del campo heredado de BaseServiceSettings.
+    # Social usa env_prefix="SOCIAL_" pero la convención del proyecto es inyectar
+    # el shared secret como INTERNAL_API_SECRET (sin prefix) — ver docker-compose.services.yml.
+    internal_api_secret: str = Field(
+        default_factory=lambda: os.environ.get("INTERNAL_API_SECRET", ""),
+        description="Shared secret para auth inter-servicio (BFF → Social). Vacío = skip (dev).",
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

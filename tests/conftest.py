@@ -19,7 +19,6 @@ import pytest_asyncio  # noqa: E402
 
 # Importar Base compartida y registrar modelos social en metadata
 from mtcg_common.db.models import Base  # noqa: E402
-from social_service.db.models import Friendship, InviteCode, UserProfileCache  # noqa: F401, E402
 from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import (  # noqa: E402
     AsyncSession,
@@ -27,6 +26,8 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
     create_async_engine,
 )
 from sqlalchemy.pool import NullPool  # noqa: E402
+
+from social_service.db.models import Friendship, InviteCode, UserProfileCache  # noqa: F401, E402
 
 TEST_DATABASE_URL = os.environ.get("SOCIAL_DATABASE_URL")
 
@@ -84,3 +85,22 @@ async def friend_service(db_session: AsyncSession):
 def make_user_id() -> UUID:
     """Genera un UUID que representa un usuario de test."""
     return uuid4()
+
+
+TEST_INTERNAL_SECRET = "test-internal-secret"
+
+
+@pytest_asyncio.fixture
+def app_client(monkeypatch):
+    """TestClient con secret interno seteado — para tests de routes."""
+    monkeypatch.setenv("INTERNAL_API_SECRET", TEST_INTERNAL_SECRET)
+    from social_service.config import get_settings
+    get_settings.cache_clear()
+
+    from fastapi.testclient import TestClient
+
+    from social_service.main import create_app
+
+    with TestClient(create_app()) as client:
+        yield client
+    get_settings.cache_clear()

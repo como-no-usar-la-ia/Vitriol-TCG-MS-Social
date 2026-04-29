@@ -3,12 +3,16 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
-from social_service.api.dependencies import FriendServiceDep
+from social_service.api.dependencies import FriendServiceDep, verify_internal_token
 from social_service.api.schemas import AreFriendsOut
 
-router = APIRouter(prefix="/internal", tags=["internal"])
+router = APIRouter(
+    prefix="/internal",
+    tags=["internal"],
+    dependencies=[Depends(verify_internal_token)],
+)
 
 QueryUUID = Annotated[UUID, Query()]
 
