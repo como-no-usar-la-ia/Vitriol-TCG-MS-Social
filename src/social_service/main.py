@@ -46,6 +46,52 @@ def health():
         raise click.Abort() from e
 
 
+@cli.command("outbox-relay")
+def outbox_relay():
+    """Worker que publica los eventos sociales pendientes a NATS JetStream."""
+    import asyncio
+    import logging
+    import signal
+    import sys
+
+    from nats import connect
+
+    from social_service.database import init_db
+    from social_service.nats.publisher import SocialOutboxRelay
+
+    logging.basicConfig(
+        level=settings.log_level.upper(),
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    logger = logging.getLogger("social.outbox-relay")
+
+    async def run() -> None:
+        init_db()
+        nc = await connect(settings.nats_url)
+        js = nc.jetstream()
+        relay = SocialOutboxRelay(js=js)
+
+        def _shutdown(_sig, _frame):
+            logger.info("Shutdown signal recibido")
+            sys.exit(0)
+
+        signal.signal(signal.SIGINT, _shutdown)
+        signal.signal(signal.SIGTERM, _shutdown)
+
+        logger.info("Iniciando social outbox-relay (nats=%s)", settings.nats_url)
+        try:
+            await relay.start()
+            while True:
+                await asyncio.sleep(60)
+        except KeyboardInterrupt:
+            logger.info("Interrupción recibida, deteniendo...")
+        finally:
+            await relay.stop()
+            await nc.close()
+
+    asyncio.run(run())
+
+
 @asynccontextmanager
 async def lifespan(app):
     """Gestionar ciclo de vida de la aplicación."""
