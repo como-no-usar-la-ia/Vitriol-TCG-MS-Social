@@ -1,8 +1,18 @@
 """Lógica de negocio para gestión de amistades."""
 
-from uuid import UUID
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from mtcg_events import (
+    FriendshipAcceptedEvent,
+    FriendshipRemovedEvent,
+    FriendshipRequestSentEvent,
+    UserBlockedEvent,
+)
+from mtcg_events.envelope import BusinessEventEnvelope
 
 from social_service.db.models import Friendship
+from social_service.db.outbox import SocialOutboxRepository
 from social_service.db.repository import SocialRepository
 
 
@@ -27,10 +37,31 @@ class NotRequestSenderError(Exception):
 
 
 class FriendService:
-    """Gestión de amistades: solicitudes, aceptación, bloqueo."""
+    """Gestión de amistades: solicitudes, aceptación, bloqueo.
 
-    def __init__(self, repo: SocialRepository) -> None:
+    Si se inyecta `outbox`, cada mutador emite un evento de dominio en
+    `outbox_event_unified` (service_name='social') después del cambio de estado.
+
+    NOTA: actualmente la emisión NO es atómica con el cambio de estado del
+    repository (deuda #11 — repository commitea por método). El gap es de
+    milisegundos y queda al outbox-relay con retry. Atomicidad real requiere
+    refactor del repository.
+    """
+
+    def __init__(
+        self,
+        repo: SocialRepository,
+        *,
+        outbox: SocialOutboxRepository | None = None,
+    ) -> None:
         self._repo = repo
+        self._outbox = outbox
+
+    async def _emit(self, event: BusinessEventEnvelope) -> None:
+        if self._outbox is None:
+            return
+        await self._outbox.insert(event)
+        await self._repo.session.commit()
 
     async def send_request(self, sender: UUID, target: UUID) -> Friendship:
         if sender == target:
@@ -42,9 +73,11 @@ class FriendService:
                 raise UserBlockedError
             raise FriendRequestAlreadyExistsError
 
-        return await self._repo.create_friendship(
+        friendship = await self._repo.create_friendship(
             sender, target, status="pending", action_user_id=sender
         )
+        await self._emit(_build_request_sent_event(sender, target))
+        return friendship
 
     async def accept_request(self, sender: UUID, receiver: UUID) -> Friendship:
         """Acepta la solicitud que sender envió a receiver."""
@@ -56,9 +89,11 @@ class FriendService:
         if friendship.action_user_id == receiver:
             raise NotRequestRecipientError
 
-        return await self._repo.update_friendship_status(
+        updated = await self._repo.update_friendship_status(
             sender, receiver, status="accepted", action_user_id=receiver
         )
+        await self._emit(_build_accepted_event(sender, receiver, accepted_by=receiver))
+        return updated
 
     async def reject_request(self, sender: UUID, receiver: UUID) -> None:
         """Rechaza (y elimina) la solicitud pendiente.
@@ -74,6 +109,7 @@ class FriendService:
             raise NotRequestSenderError
 
         await self._repo.delete_friendship(sender, receiver)
+        await self._emit(_build_removed_event(sender, receiver, removed_by=receiver))
 
     async def cancel_request(self, sender: UUID, target: UUID) -> None:
         """El emisor cancela su solicitud enviada."""
@@ -85,21 +121,26 @@ class FriendService:
             raise NotRequestSenderError
 
         await self._repo.delete_friendship(sender, target)
+        await self._emit(_build_removed_event(sender, target, removed_by=sender))
 
     async def remove_friend(self, user_a: UUID, user_b: UUID) -> None:
         """Elimina una amistad existente (cualquiera de los dos puede hacerlo)."""
         await self._repo.delete_friendship(user_a, user_b)
+        await self._emit(_build_removed_event(user_a, user_b, removed_by=user_a))
 
     async def block_user(self, blocker: UUID, blocked: UUID) -> Friendship:
         """Bloquea a un usuario, convirtiendo o creando la relación a 'blocked'."""
         existing = await self._repo.get_friendship(blocker, blocked)
         if existing:
-            return await self._repo.update_friendship_status(
+            updated = await self._repo.update_friendship_status(
                 blocker, blocked, status="blocked", action_user_id=blocker
             )
-        return await self._repo.create_friendship(
-            blocker, blocked, status="blocked", action_user_id=blocker
-        )
+        else:
+            updated = await self._repo.create_friendship(
+                blocker, blocked, status="blocked", action_user_id=blocker
+            )
+        await self._emit(_build_blocked_event(blocker, blocked))
+        return updated
 
     async def unblock_user(self, blocker: UUID, blocked: UUID) -> None:
         """Desbloquea eliminando el registro de bloqueo."""
@@ -117,3 +158,71 @@ class FriendService:
 
     async def get_friends(self, user_id: UUID) -> list[Friendship]:
         return await self._repo.get_friends(user_id)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _ids() -> tuple[UUID, str, str]:
+    """Genera (event_id, correlation_id, idempotency_key) ≤ 64 chars cada uno."""
+    eid = uuid4()
+    return eid, f"social-{uuid4().hex[:12]}", f"social-{eid.hex}"
+
+
+def _build_request_sent_event(sender: UUID, target: UUID) -> FriendshipRequestSentEvent:
+    eid, corr, idem = _ids()
+    return FriendshipRequestSentEvent.create(
+        event_id=eid,
+        occurred_at=_now(),
+        tenant_id=str(sender),
+        correlation_id=corr,
+        idempotency_key=idem,
+        sender_id=sender,
+        target_id=target,
+    )
+
+
+def _build_accepted_event(
+    user_a: UUID, user_b: UUID, *, accepted_by: UUID
+) -> FriendshipAcceptedEvent:
+    eid, corr, idem = _ids()
+    return FriendshipAcceptedEvent.create(
+        event_id=eid,
+        occurred_at=_now(),
+        tenant_id=str(accepted_by),
+        correlation_id=corr,
+        idempotency_key=idem,
+        user_id_1=user_a,
+        user_id_2=user_b,
+        accepted_by=accepted_by,
+    )
+
+
+def _build_removed_event(
+    user_a: UUID, user_b: UUID, *, removed_by: UUID
+) -> FriendshipRemovedEvent:
+    eid, corr, idem = _ids()
+    return FriendshipRemovedEvent.create(
+        event_id=eid,
+        occurred_at=_now(),
+        tenant_id=str(removed_by),
+        correlation_id=corr,
+        idempotency_key=idem,
+        user_id_1=user_a,
+        user_id_2=user_b,
+        removed_by=removed_by,
+    )
+
+
+def _build_blocked_event(blocker: UUID, blocked: UUID) -> UserBlockedEvent:
+    eid, corr, idem = _ids()
+    return UserBlockedEvent.create(
+        event_id=eid,
+        occurred_at=_now(),
+        tenant_id=str(blocker),
+        correlation_id=corr,
+        idempotency_key=idem,
+        blocker_id=blocker,
+        blocked_id=blocked,
+    )

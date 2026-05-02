@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from social_service.config import get_settings
 from social_service.database import get_session
+from social_service.db.outbox import SocialOutboxRepository
 from social_service.db.repository import SocialRepository
 from social_service.services.friend_service import FriendService
 from social_service.services.invite_service import InviteService
@@ -28,6 +29,13 @@ async def get_social_repo(session: DbSession) -> SocialRepository:
 SocialRepoDep = Annotated[SocialRepository, Depends(get_social_repo)]
 
 
+async def get_social_outbox(session: DbSession) -> SocialOutboxRepository:
+    return SocialOutboxRepository(session)
+
+
+SocialOutboxDep = Annotated[SocialOutboxRepository, Depends(get_social_outbox)]
+
+
 async def get_invite_service(repo: SocialRepoDep) -> InviteService:
     return InviteService(repo)
 
@@ -35,8 +43,10 @@ async def get_invite_service(repo: SocialRepoDep) -> InviteService:
 InviteServiceDep = Annotated[InviteService, Depends(get_invite_service)]
 
 
-async def get_friend_service(repo: SocialRepoDep) -> FriendService:
-    return FriendService(repo)
+async def get_friend_service(
+    repo: SocialRepoDep, outbox: SocialOutboxDep
+) -> FriendService:
+    return FriendService(repo, outbox=outbox)
 
 
 FriendServiceDep = Annotated[FriendService, Depends(get_friend_service)]

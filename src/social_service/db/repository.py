@@ -22,6 +22,12 @@ class SocialRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    @property
+    def session(self) -> AsyncSession:
+        """Acceso público a la session — usado por callers que componen
+        operaciones (ej. outbox transaccional)."""
+        return self._session
+
     # ── Invite codes ─────────────────────────────────────────────────────────
 
     async def get_invite_code_by_user(self, user_id: UUID) -> InviteCode | None:
