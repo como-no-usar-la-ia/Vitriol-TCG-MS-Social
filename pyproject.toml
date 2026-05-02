@@ -5,6 +5,7 @@ description = "Social Service for Vitriol TCG — friendships, invites, visibili
 requires-python = ">=3.11"
 dependencies = [
     "mtcg-common",
+    "mtcg-common-security",
     "fastapi>=0.104.0",
     "uvicorn[standard]>=0.24.0",
     "sqlalchemy>=2.0",

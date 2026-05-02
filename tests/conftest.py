@@ -88,19 +88,22 @@ def make_user_id() -> UUID:
 
 
 def auth_headers(user_id: UUID) -> dict[str, str]:
-    """Genera Authorization header con JWT firmado igual que el middleware.
+    """Genera Authorization header con JWT firmado con el secret de settings.
 
-    El middleware (api/middleware/auth.py) cachea `_settings = get_settings()`
-    al import, así que firmamos con el mismo módulo cargado.
+    El middleware lee settings lazy (no cachea al import), así que basta
+    con firmar usando el JWTService configurado contra get_settings().
     """
-    import jwt
+    from mtcg_common_security import JWTService
 
-    from social_service.api.middleware import auth as auth_module
+    from social_service.config import get_settings
 
-    token = jwt.encode(
-        {"sub": str(user_id)},
-        auth_module._settings.jwt_secret_key,
-        algorithm=auth_module._settings.jwt_algorithm,
+    s = get_settings()
+    svc = JWTService(secret_key=s.jwt_secret_key, algorithm=s.jwt_algorithm)
+    token = svc.create_access_token(
+        user_id=user_id,
+        tenant_id=user_id,  # social no usa tenant_id, reciclamos user_id
+        email=f"{user_id}@test.dev",
+        role="user",
     )
     return {"Authorization": f"Bearer {token}"}
 
