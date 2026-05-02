@@ -6,10 +6,13 @@ requires-python = ">=3.11"
 dependencies = [
     "mtcg-common",
     "mtcg-common-security",
+    "mtcg-events",
+    "mtcg-nats-common>=0.3.0",
     "fastapi>=0.104.0",
     "uvicorn[standard]>=0.24.0",
     "sqlalchemy>=2.0",
     "asyncpg>=0.29.0",
+    "nats-py>=2.7.0",
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
     "click>=8.0.0",

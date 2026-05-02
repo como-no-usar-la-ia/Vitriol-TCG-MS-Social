@@ -10,7 +10,7 @@ La FK referencial existe solo en el SQL de la migración Alembic.
 import uuid
 from datetime import datetime
 
-from mtcg_common.db.models import Base
+from mtcg_common.db.models import Base, OutboxEvent, ProcessedEvent  # noqa: F401
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
