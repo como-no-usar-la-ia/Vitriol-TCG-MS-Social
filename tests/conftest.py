@@ -87,6 +87,24 @@ def make_user_id() -> UUID:
     return uuid4()
 
 
+def auth_headers(user_id: UUID) -> dict[str, str]:
+    """Genera Authorization header con JWT firmado igual que el middleware.
+
+    El middleware (api/middleware/auth.py) cachea `_settings = get_settings()`
+    al import, así que firmamos con el mismo módulo cargado.
+    """
+    import jwt
+
+    from social_service.api.middleware import auth as auth_module
+
+    token = jwt.encode(
+        {"sub": str(user_id)},
+        auth_module._settings.jwt_secret_key,
+        algorithm=auth_module._settings.jwt_algorithm,
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
 TEST_INTERNAL_SECRET = "test-internal-secret"
 
 
