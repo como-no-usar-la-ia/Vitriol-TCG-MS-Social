@@ -9,8 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from social_service.db.models import Friendship, InviteCode
 
 
+class FriendshipNotFoundError(LookupError):
+    """No existe friendship entre los dos usuarios para realizar la operación."""
+
+
 def _canonical(user_a: UUID, user_b: UUID) -> tuple[UUID, UUID]:
-    """Retorna (menor, mayor) en orden lexicográfico de UUID como str."""
+    """Retorna (menor, mayor) en orden lexicográfico de UUID como str.
+
+    El orden coincide con la comparación nativa de Postgres sobre uuid (bytewise),
+    válida para UUIDs canónicos (representación hex de ancho fijo).
+    """
     if str(user_a) < str(user_b):
         return user_a, user_b
     return user_b, user_a
@@ -101,6 +109,8 @@ class SocialRepository:
     ) -> Friendship:
         uid1, uid2 = _canonical(user_a, user_b)
         friendship = await self.get_friendship(uid1, uid2)
+        if friendship is None:
+            raise FriendshipNotFoundError(f"Friendship {uid1} ↔ {uid2} no existe")
         friendship.status = status
         friendship.action_user_id = action_user_id
         await self._session.commit()

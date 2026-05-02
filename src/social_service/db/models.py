@@ -65,7 +65,7 @@ class Friendship(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "user_id_1::text < user_id_2::text",
+            "user_id_1 < user_id_2",
             name="ck_friendship_canonical_order",
         ),
         CheckConstraint(

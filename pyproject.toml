@@ -2,7 +2,7 @@
 name = "social-service"
 version = "0.1.0"
 description = "Social Service for Vitriol TCG — friendships, invites, visibility"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "mtcg-common",
     "mtcg-common-security",
