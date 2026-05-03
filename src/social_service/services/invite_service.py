@@ -8,17 +8,16 @@ from social_service.config import get_settings
 from social_service.db.models import InviteCode
 from social_service.db.repository import SocialRepository
 
-_settings = get_settings()
-
 _CHARSET = string.ascii_uppercase + string.digits
 _MAX_CODE_GENERATION_ATTEMPTS = 10
 
 
 def _generate_code() -> str:
+    settings = get_settings()
     suffix = "".join(
-        secrets.choice(_CHARSET) for _ in range(_settings.invite_code_length)
+        secrets.choice(_CHARSET) for _ in range(settings.invite_code_length)
     )
-    return f"{_settings.invite_code_prefix}{suffix}"
+    return f"{settings.invite_code_prefix}{suffix}"
 
 
 class InviteService:

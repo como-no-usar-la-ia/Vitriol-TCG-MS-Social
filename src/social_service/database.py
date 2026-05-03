@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from social_service.config import get_settings
 
-_settings = get_settings()
 _engine = None
 _async_session_maker = None
 
@@ -15,9 +14,10 @@ def init_db() -> None:
     """Inicializar engine de base de datos."""
     global _engine, _async_session_maker
 
+    settings = get_settings()
     _engine = create_async_engine(
-        _settings.database_url,
-        echo=_settings.log_level.upper() == "DEBUG",
+        settings.database_url,
+        echo=settings.log_level.upper() == "DEBUG",
         pool_size=10,
         max_overflow=20,
     )

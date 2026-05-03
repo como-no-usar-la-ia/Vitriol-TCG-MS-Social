@@ -10,14 +10,12 @@ import uvicorn
 
 from social_service.config import get_settings
 
-settings = get_settings()
-
 
 def _configure_structlog() -> None:
     """Configura structlog + stdlib logging para el servicio.
 
     Idempotente: re-ejecutar con el mismo log_level no produce side effects."""
-    log_level = settings.log_level.upper()
+    log_level = get_settings().log_level.upper()
     logging.basicConfig(
         level=log_level,
         format="%(message)s",
@@ -62,7 +60,7 @@ def health():
     """Verificar salud del servicio."""
     import httpx
 
-    url = f"http://localhost:{settings.api_port}/health"
+    url = f"http://localhost:{get_settings().api_port}/health"
     try:
         response = httpx.get(url, timeout=5)
         click.echo(response.json())
@@ -84,6 +82,7 @@ def outbox_relay():
     from social_service.database import init_db
     from social_service.nats.publisher import SocialOutboxRelay
 
+    settings = get_settings()
     logging.basicConfig(
         level=settings.log_level.upper(),
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -148,7 +147,7 @@ def create_app():
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_allowed_origins_list,
+        allow_origins=get_settings().cors_allowed_origins_list,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
