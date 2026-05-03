@@ -31,7 +31,7 @@ def _new_user() -> UUID:
 
 async def _events_for(outbox: SocialOutboxRepository, predicate) -> list:
     """Lista eventos sin publicar que matcheen el predicado."""
-    rows = await outbox.get_unpublished(limit=500)
+    rows = await outbox.get_unpublished(limit=50)
     return [r for r in rows if predicate(r)]
 
 

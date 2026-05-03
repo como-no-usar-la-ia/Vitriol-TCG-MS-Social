@@ -54,6 +54,25 @@ async def setup_schema():
         await conn.run_sync(Base.metadata.create_all)
 
 
+@pytest_asyncio.fixture(autouse=True)
+async def _isolate_social_tables() -> AsyncGenerator[None, None]:
+    """Aísla cada test: borra todo lo escrito en las tablas sociales y los eventos
+    del outbox emitidos por social. Corre POST test para no requerir setup previo."""
+    yield
+    _, session_factory = _ensure_engine()
+    async with session_factory() as session:
+        await session.execute(
+            text(
+                "TRUNCATE social_friendship, social_invite_code, "
+                "social_user_profile_cache RESTART IDENTITY CASCADE"
+            )
+        )
+        await session.execute(
+            text("DELETE FROM outbox_event_unified WHERE service_name = 'social'")
+        )
+        await session.commit()
+
+
 @pytest_asyncio.fixture
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
     """Sesión de DB para tests contra PostgreSQL real."""

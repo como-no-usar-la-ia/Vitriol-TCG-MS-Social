@@ -39,7 +39,7 @@ class TestSocialOutboxRepository:
         await outbox_repo.insert(event)
         await db_session.commit()
 
-        unpub = await outbox_repo.get_unpublished(limit=10000)
+        unpub = await outbox_repo.get_unpublished(limit=10)
         assert any(e.event_id == str(event.event_id) for e in unpub)
 
     async def test_get_unpublished_filters_by_service(self, outbox_repo, db_session):
@@ -47,7 +47,7 @@ class TestSocialOutboxRepository:
         await outbox_repo.insert(event)
         await db_session.commit()
 
-        unpub = await outbox_repo.get_unpublished(limit=10000)
+        unpub = await outbox_repo.get_unpublished(limit=10)
         # Todos los eventos devueltos deben ser del service "social"
         assert all(e.service_name == "social" for e in unpub)
 
@@ -56,11 +56,11 @@ class TestSocialOutboxRepository:
         await outbox_repo.insert(event)
         await db_session.commit()
 
-        unpub = await outbox_repo.get_unpublished(limit=10000)
+        unpub = await outbox_repo.get_unpublished(limit=10)
         target = next(e for e in unpub if e.event_id == str(event.event_id))
 
         await outbox_repo.mark_published(target.id)
         await db_session.commit()
 
-        unpub2 = await outbox_repo.get_unpublished(limit=10000)
+        unpub2 = await outbox_repo.get_unpublished(limit=10)
         assert not any(e.event_id == str(event.event_id) for e in unpub2)
