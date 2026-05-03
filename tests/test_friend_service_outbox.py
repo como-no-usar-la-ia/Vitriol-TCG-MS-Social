@@ -17,7 +17,7 @@ from social_service.services.friend_service import FriendService
 async def friend_service_with_outbox(db_session):
     repo = SocialRepository(db_session)
     outbox = SocialOutboxRepository(db_session)
-    return FriendService(repo, outbox=outbox)
+    return FriendService(repo, outbox)
 
 
 @pytest.fixture
@@ -137,15 +137,3 @@ class TestBlockUserEmitsEvent:
         assert len(events) == 1
 
 
-class TestBackwardCompatibilityWithoutOutbox:
-    async def test_send_request_without_outbox_still_works(self, friend_service):
-        """FriendService(repo) sin outbox: sigue creando friendships."""
-        sender, target = _new_user(), _new_user()
-        friendship = await friend_service.send_request(sender, target)
-        assert friendship.status == "pending"
-
-    async def test_accept_request_without_outbox_still_works(self, friend_service):
-        sender, receiver = _new_user(), _new_user()
-        await friend_service.send_request(sender, receiver)
-        friendship = await friend_service.accept_request(sender, receiver)
-        assert friendship.status == "accepted"

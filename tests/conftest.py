@@ -74,12 +74,14 @@ async def invite_service(db_session: AsyncSession):
 
 @pytest_asyncio.fixture
 async def friend_service(db_session: AsyncSession):
-    """FriendService con sesión de test."""
+    """FriendService con sesión de test (outbox real)."""
+    from social_service.db.outbox import SocialOutboxRepository
     from social_service.db.repository import SocialRepository
     from social_service.services.friend_service import FriendService
 
     repo = SocialRepository(db_session)
-    return FriendService(repo)
+    outbox = SocialOutboxRepository(db_session)
+    return FriendService(repo, outbox)
 
 
 def make_user_id() -> UUID:

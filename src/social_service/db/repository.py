@@ -53,19 +53,19 @@ class SocialRepository:
     async def create_invite_code(self, user_id: UUID, code: str) -> InviteCode:
         invite = InviteCode(id=uuid.uuid4(), user_id=user_id, code=code)
         self._session.add(invite)
-        await self._session.commit()
+        await self._session.flush()
         await self._session.refresh(invite)
         return invite
 
     async def deactivate_and_replace_invite_code(self, user_id: UUID, new_code: str) -> InviteCode:
-        """Elimina el código existente y crea uno nuevo."""
+        """Elimina el código existente y crea uno nuevo. El commit queda al caller."""
         existing = await self.get_invite_code_by_user(user_id)
         if existing:
             await self._session.delete(existing)
             await self._session.flush()
         invite = InviteCode(id=uuid.uuid4(), user_id=user_id, code=new_code)
         self._session.add(invite)
-        await self._session.commit()
+        await self._session.flush()
         await self._session.refresh(invite)
         return invite
 
@@ -96,7 +96,7 @@ class SocialRepository:
             action_user_id=action_user_id,
         )
         self._session.add(friendship)
-        await self._session.commit()
+        await self._session.flush()
         await self._session.refresh(friendship)
         return friendship
 
@@ -113,7 +113,7 @@ class SocialRepository:
             raise FriendshipNotFoundError(f"Friendship {uid1} ↔ {uid2} no existe")
         friendship.status = status
         friendship.action_user_id = action_user_id
-        await self._session.commit()
+        await self._session.flush()
         await self._session.refresh(friendship)
         return friendship
 
@@ -121,7 +121,7 @@ class SocialRepository:
         friendship = await self.get_friendship(user_a, user_b)
         if friendship:
             await self._session.delete(friendship)
-            await self._session.commit()
+            await self._session.flush()
 
     async def get_pending_received(self, user_id: UUID) -> list[Friendship]:
         """Solicitudes pendientes donde user_id es el receptor."""

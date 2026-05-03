@@ -6,12 +6,12 @@ from sqlalchemy import select
 from social_service.api.dependencies import (
     CurrentUserId,
     DbSession,
+    FriendServiceDep,
     InviteServiceDep,
 )
 from social_service.api.schemas import FriendProfileOut, InviteCodeOut, ScanIn, ScanOut
 from social_service.db.models import InviteCode, UserProfileCache
-from social_service.db.repository import SocialRepository
-from social_service.services.friend_service import FriendRequestAlreadyExistsError, FriendService
+from social_service.services.friend_service import FriendRequestAlreadyExistsError
 
 router = APIRouter(prefix="/invite", tags=["invite"])
 
@@ -41,8 +41,15 @@ async def scan_invite_code(
     body: ScanIn,
     user_id: CurrentUserId,
     session: DbSession,
+    friend_service: FriendServiceDep,
 ):
-    """Escanear código de invitación: devuelve perfil y envía solicitud de amistad."""
+    """Escanear código de invitación: devuelve perfil y envía solicitud de amistad.
+
+    Atómico: la lectura del código + lectura de perfil + envío de solicitud
+    (con su evento de outbox) viven en la misma transacción que abre la
+    sesión inyectada. El commit lo hace `FriendService.send_request` al
+    cerrar la unidad de trabajo.
+    """
     result = await session.execute(
         select(InviteCode).where(InviteCode.code == body.code)
     )
@@ -60,12 +67,10 @@ async def scan_invite_code(
     cache = cache_result.scalar_one_or_none()
     profile = FriendProfileOut.model_validate(cache) if cache else None
 
-    repo = SocialRepository(session)
-    friend_svc = FriendService(repo)
     request_sent = False
     message = "Perfil encontrado"
     try:
-        await friend_svc.send_request(user_id, target_id)
+        await friend_service.send_request(user_id, target_id)
         request_sent = True
         message = "Solicitud de amistad enviada"
     except FriendRequestAlreadyExistsError:

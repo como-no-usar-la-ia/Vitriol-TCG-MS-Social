@@ -33,12 +33,16 @@ class InviteService:
         if existing:
             return existing
         code = await self._unique_code()
-        return await self._repo.create_invite_code(user_id, code)
+        invite = await self._repo.create_invite_code(user_id, code)
+        await self._repo.session.commit()
+        return invite
 
     async def regenerate_code(self, user_id: UUID) -> InviteCode:
         """Invalida el código existente y genera uno nuevo."""
         code = await self._unique_code()
-        return await self._repo.deactivate_and_replace_invite_code(user_id, code)
+        invite = await self._repo.deactivate_and_replace_invite_code(user_id, code)
+        await self._repo.session.commit()
+        return invite
 
     async def _unique_code(self) -> str:
         """Genera un código que no exista en DB. Reintenta ante colisión."""
