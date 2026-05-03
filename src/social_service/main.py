@@ -1,14 +1,39 @@
 """CLI y FastAPI app para Social Service."""
 
+import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import click
+import structlog
 import uvicorn
 
 from social_service.config import get_settings
 
 settings = get_settings()
+
+
+def _configure_structlog() -> None:
+    """Configura structlog + stdlib logging para el servicio.
+
+    Idempotente: re-ejecutar con el mismo log_level no produce side effects."""
+    log_level = settings.log_level.upper()
+    logging.basicConfig(
+        level=log_level,
+        format="%(message)s",
+    )
+    structlog.configure(
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(
+            getattr(logging, log_level, logging.INFO),
+        ),
+        cache_logger_on_first_use=True,
+    )
 
 
 @click.group()
@@ -97,6 +122,7 @@ async def lifespan(app):
     """Gestionar ciclo de vida de la aplicación."""
     from social_service.database import close_db, init_db
 
+    _configure_structlog()
     init_db()
     yield
     await close_db()
@@ -122,7 +148,7 @@ def create_app():
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=settings.cors_allowed_origins_list,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -133,6 +159,11 @@ def create_app():
     @app.get("/health")
     async def health_check():
         return {"status": "healthy", "service": "social-service"}
+
+    @app.get("/metrics")
+    async def metrics():
+        from mtcg_common.metrics import metrics_endpoint
+        return await metrics_endpoint()
 
     @app.get("/")
     async def root():

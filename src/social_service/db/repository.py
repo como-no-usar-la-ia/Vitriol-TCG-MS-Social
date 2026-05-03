@@ -51,19 +51,19 @@ class SocialRepository:
         return result.scalar_one_or_none()
 
     async def create_invite_code(self, user_id: UUID, code: str) -> InviteCode:
-        invite = InviteCode(id=uuid.uuid4(), user_id=user_id, code=code, is_active=True)
+        invite = InviteCode(id=uuid.uuid4(), user_id=user_id, code=code)
         self._session.add(invite)
         await self._session.commit()
         await self._session.refresh(invite)
         return invite
 
     async def deactivate_and_replace_invite_code(self, user_id: UUID, new_code: str) -> InviteCode:
-        """Elimina el código existente y crea uno nuevo activo."""
+        """Elimina el código existente y crea uno nuevo."""
         existing = await self.get_invite_code_by_user(user_id)
         if existing:
             await self._session.delete(existing)
             await self._session.flush()
-        invite = InviteCode(id=uuid.uuid4(), user_id=user_id, code=new_code, is_active=True)
+        invite = InviteCode(id=uuid.uuid4(), user_id=user_id, code=new_code)
         self._session.add(invite)
         await self._session.commit()
         await self._session.refresh(invite)

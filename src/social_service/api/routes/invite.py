@@ -44,7 +44,7 @@ async def scan_invite_code(
 ):
     """Escanear código de invitación: devuelve perfil y envía solicitud de amistad."""
     result = await session.execute(
-        select(InviteCode).where(InviteCode.code == body.code, InviteCode.is_active.is_(True))
+        select(InviteCode).where(InviteCode.code == body.code)
     )
     invite = result.scalar_one_or_none()
     if not invite:

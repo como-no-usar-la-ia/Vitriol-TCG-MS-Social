@@ -23,7 +23,6 @@ async def test_get_my_invite_code_returns_200(app_client):
     assert response.status_code == 200
     body = response.json()
     assert body["code"].startswith("VIT-")
-    assert body["is_active"] is True
 
 
 @pytest.mark.asyncio
@@ -59,7 +58,7 @@ async def test_scan_unknown_code_returns_404(app_client):
 async def test_scan_own_code_returns_400(app_client, db_session):
     user = make_user_id()
     code = _fresh_code()
-    db_session.add(InviteCode(user_id=user, code=code, is_active=True))
+    db_session.add(InviteCode(user_id=user, code=code))
     await db_session.commit()
 
     response = app_client.post(
@@ -76,7 +75,7 @@ async def test_scan_valid_code_sends_request(app_client, db_session):
     target = make_user_id()
     scanner = make_user_id()
     code = _fresh_code()
-    db_session.add(InviteCode(user_id=target, code=code, is_active=True))
+    db_session.add(InviteCode(user_id=target, code=code))
     db_session.add(UserProfileCache(
         user_id=target,
         full_name="Target User",
@@ -105,7 +104,7 @@ async def test_scan_with_existing_request_does_not_resend(app_client, db_session
     target = make_user_id()
     scanner = make_user_id()
     code = _fresh_code()
-    db_session.add(InviteCode(user_id=target, code=code, is_active=True))
+    db_session.add(InviteCode(user_id=target, code=code))
     uid1, uid2 = _canonical(scanner, target)
     db_session.add(Friendship(
         user_id_1=uid1, user_id_2=uid2,

@@ -77,6 +77,19 @@ class Settings(BaseServiceSettings):
     invite_code_prefix: str = "VIT-"
     invite_code_length: int = 6
 
+    # CORS — lista de origins permitidos (CSV). En prod debe ser explícita.
+    cors_allowed_origins: str = Field(
+        default_factory=lambda: os.environ.get(
+            "SOCIAL_CORS_ALLOWED_ORIGINS",
+            "http://localhost:5173,http://localhost:8080,http://localhost:3000",
+        ),
+        description="CSV de origins permitidos por CORS. Vacío = sin CORS.",
+    )
+
+    @property
+    def cors_allowed_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_allowed_origins.split(",") if o.strip()]
+
     # Override del campo heredado de BaseServiceSettings.
     # Social usa env_prefix="SOCIAL_" pero la convención del proyecto es inyectar
     # el shared secret como INTERNAL_API_SECRET (sin prefix) — ver docker-compose.services.yml.

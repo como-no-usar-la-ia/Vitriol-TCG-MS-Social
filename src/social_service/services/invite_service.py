@@ -28,9 +28,9 @@ class InviteService:
         self._repo = repo
 
     async def get_or_create_code(self, user_id: UUID) -> InviteCode:
-        """Retorna el código activo del usuario, creándolo si no existe."""
+        """Retorna el código del usuario, creándolo si no existe."""
         existing = await self._repo.get_invite_code_by_user(user_id)
-        if existing and existing.is_active:
+        if existing:
             return existing
         code = await self._unique_code()
         return await self._repo.create_invite_code(user_id, code)

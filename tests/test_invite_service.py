@@ -35,18 +35,11 @@ class TestCodeGeneration:
 
     @pytest.mark.asyncio
     async def test_get_or_create_idempotent(self, invite_service):
-        """Segunda llamada devuelve el mismo código activo."""
+        """Segunda llamada devuelve el mismo código."""
         user_id = make_user_id()
         first = await invite_service.get_or_create_code(user_id)
         second = await invite_service.get_or_create_code(user_id)
         assert first.code == second.code
-        assert second.is_active is True
-
-    @pytest.mark.asyncio
-    async def test_code_is_active_on_creation(self, invite_service):
-        user_id = make_user_id()
-        invite = await invite_service.get_or_create_code(user_id)
-        assert invite.is_active is True
 
 
 class TestRegenerateCode:
@@ -61,19 +54,11 @@ class TestRegenerateCode:
         assert CODE_PATTERN.match(regenerated.code)
 
     @pytest.mark.asyncio
-    async def test_regenerate_new_code_is_active(self, invite_service):
-        user_id = make_user_id()
-        await invite_service.get_or_create_code(user_id)
-        new_invite = await invite_service.regenerate_code(user_id)
-        assert new_invite.is_active is True
-
-    @pytest.mark.asyncio
     async def test_regenerate_without_prior_code_creates_one(self, invite_service):
         """regenerate funciona aunque no exista código previo."""
         user_id = make_user_id()
         invite = await invite_service.regenerate_code(user_id)
         assert CODE_PATTERN.match(invite.code)
-        assert invite.is_active is True
 
     @pytest.mark.asyncio
     async def test_get_or_create_after_regenerate_returns_new_code(self, invite_service):

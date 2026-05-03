@@ -8,7 +8,6 @@ from pydantic import BaseModel
 
 class InviteCodeOut(BaseModel):
     code: str
-    is_active: bool
     created_at: datetime
 
     model_config = {"from_attributes": True}
