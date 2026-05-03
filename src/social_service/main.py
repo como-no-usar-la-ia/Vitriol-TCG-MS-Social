@@ -116,6 +116,55 @@ def outbox_relay():
     asyncio.run(run())
 
 
+@cli.command("user-profile-consumer")
+def user_profile_consumer():
+    """Worker que consume evt.auth.user_updated.v1 y actualiza UserProfileCache."""
+    import asyncio
+    import logging
+    import signal
+    import sys
+
+    from nats import connect
+
+    from social_service.database import init_db
+    from social_service.nats.consumer import UserProfileConsumer
+
+    settings = get_settings()
+    logging.basicConfig(
+        level=settings.log_level.upper(),
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    logger = logging.getLogger("social.user-profile-consumer")
+
+    async def run() -> None:
+        init_db()
+        nc = await connect(settings.nats_url)
+        js = nc.jetstream()
+        consumer = UserProfileConsumer(js=js)
+
+        def _shutdown(_sig, _frame):
+            logger.info("Shutdown signal recibido")
+            sys.exit(0)
+
+        signal.signal(signal.SIGINT, _shutdown)
+        signal.signal(signal.SIGTERM, _shutdown)
+
+        logger.info(
+            "Iniciando social user-profile-consumer (nats=%s)", settings.nats_url
+        )
+        try:
+            await consumer.start()
+            while True:
+                await asyncio.sleep(60)
+        except KeyboardInterrupt:
+            logger.info("Interrupción recibida, deteniendo...")
+        finally:
+            await consumer.stop()
+            await nc.close()
+
+    asyncio.run(run())
+
+
 @asynccontextmanager
 async def lifespan(app):
     """Gestionar ciclo de vida de la aplicación."""
