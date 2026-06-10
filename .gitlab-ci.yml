@@ -1,0 +1,12 @@
+variables:
+  SERVICE_NAME: social
+  SERVICE_PORT: "8009"
+  SERVICE_PORT_DEV: "18009"
+  SERVICE_HEALTH_PATH: /health
+  PYTHON_VERSION: "3.12"
+  PACKAGES: "mtcg-common mtcg-common-security events mtcg-nats-common"
+
+include:
+  - project: '$CI_PROJECT_NAMESPACE/ci-templates'
+    file: '/templates/microservice.yml'
+    ref: master
