@@ -5,6 +5,10 @@ variables:
   SERVICE_HEALTH_PATH: /health
   PYTHON_VERSION: "3.12"
   PACKAGES: "mtcg-common mtcg-common-security events mtcg-nats-common"
+  # Vars propias del servicio (patrón AUTH_/BFF_ del template): el conftest de
+  # social lee SOCIAL_DATABASE_URL y el service container de postgres NO es
+  # localhost desde el job.
+  SOCIAL_DATABASE_URL: "postgresql+asyncpg://__REDACTADO_URL_CON_CREDENCIAL_DE_MICROSERVICES_SEAR__@postgres:5432/mtcg_test"
 
 include:
   - project: '$CI_PROJECT_NAMESPACE/ci-templates'
