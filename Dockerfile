@@ -7,27 +7,36 @@ ARG PKGS=packages
 
 WORKDIR /app
 
-# Install runtime dependencies and build tools
+# Build tools: gcc por si alguna dependencia resuelve a sdist sin wheel
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy shared packages source
-COPY ${PKGS}/mtcg-common/src/mtcg_common /app/mtcg_common/
-COPY ${PKGS}/mtcg-common-security/src/mtcg_common_security /app/mtcg_common_security/
-COPY ${PKGS}/events/src/mtcg_events /app/mtcg_events/
-COPY ${PKGS}/mtcg-nats-common/src/mtcg_nats_common /app/mtcg_nats_common/
+# Paquetes compartidos: pyproject + README + src.
+# Las deps (con sus extras, ej: sqlalchemy[asyncio]) se resuelven desde el
+# pyproject de cada paquete, no de una lista manual.
+COPY ${PKGS}/mtcg-common/pyproject.toml ${PKGS}/mtcg-common/README.md /deps/mtcg-common/
+COPY ${PKGS}/mtcg-common/src/ /deps/mtcg-common/src/
+COPY ${PKGS}/mtcg-common-security/pyproject.toml ${PKGS}/mtcg-common-security/README.md /deps/mtcg-common-security/
+COPY ${PKGS}/mtcg-common-security/src/ /deps/mtcg-common-security/src/
+COPY ${PKGS}/events/pyproject.toml ${PKGS}/events/README.md /deps/events/
+COPY ${PKGS}/events/src/ /deps/events/src/
+COPY ${PKGS}/mtcg-nats-common/pyproject.toml ${PKGS}/mtcg-nats-common/README.md /deps/mtcg-nats-common/
+COPY ${PKGS}/mtcg-nats-common/src/ /deps/mtcg-nats-common/src/
 
-# Copy service source
-COPY ${SVC}/src/social_service /app/social_service/
+# Servicio: instalación no-editable; las deps externas salen de SU pyproject
+# (lección VIT-63: la lista manual de pip divergía del pyproject y crasheaba prod)
+COPY ${SVC}/pyproject.toml /deps/social-service/
+COPY ${SVC}/src/ /deps/social-service/src/
 
-# Copy pyproject.toml for dependencies
-COPY ${SVC}/pyproject.toml /tmp/pyproject.toml
+RUN pip install --no-cache-dir \
+    /deps/mtcg-common \
+    /deps/mtcg-common-security \
+    /deps/events \
+    /deps/mtcg-nats-common \
+    /deps/social-service
 
-# Install external dependencies only
-RUN pip install --no-cache-dir fastapi uvicorn sqlalchemy asyncpg nats-py pydantic pydantic-settings click structlog prometheus-client pyjwt python-multipart
-
-# Set PYTHONPATH
+# PYTHONPATH=/app se mantiene para compatibilidad con mounts de desarrollo
 ENV PYTHONPATH=/app
 
 # Create non-root user
