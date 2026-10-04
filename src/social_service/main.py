@@ -151,7 +151,8 @@ def user_profile_consumer():
         signal.signal(signal.SIGTERM, _shutdown)
 
         logger.info(
-            "Iniciando social user-profile-consumer (nats=%s)", settings.nats_url
+            "Iniciando social user-profile-consumer (nats=%s)",
+            redact_url(settings.nats_url),
         )
         try:
             await consumer.start()
