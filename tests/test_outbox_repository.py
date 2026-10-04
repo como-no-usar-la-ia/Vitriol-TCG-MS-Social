@@ -7,6 +7,7 @@ import pytest
 from mtcg_events import FriendshipAcceptedEvent
 
 from social_service.db.outbox import SERVICE_NAME, SocialOutboxRepository
+from tests.conftest import make_user_id  # VIT-52: FK auth_user
 
 
 @pytest.fixture
@@ -15,8 +16,8 @@ async def outbox_repo(db_session):
 
 
 def _make_accepted_event() -> FriendshipAcceptedEvent:
-    u1 = uuid4()
-    u2 = uuid4()
+    u1 = make_user_id()
+    u2 = make_user_id()
     return FriendshipAcceptedEvent.create(
         event_id=uuid4(),
         occurred_at=datetime.now(UTC),

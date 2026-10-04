@@ -4,13 +4,14 @@ Verifica que cada mutador (send/accept/remove/block/cancel/reject) deja un event
 en outbox_event_unified con service_name='social' cuando se inyecta el outbox repo.
 """
 
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
 from social_service.db.outbox import SocialOutboxRepository
 from social_service.db.repository import SocialRepository
 from social_service.services.friend_service import FriendService
+from tests.conftest import make_user_id  # VIT-52: FK auth_user
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ async def outbox_repo(db_session):
 
 
 def _new_user() -> UUID:
-    return uuid4()
+    return make_user_id()
 
 
 async def _events_for(outbox: SocialOutboxRepository, predicate) -> list:

@@ -16,6 +16,7 @@ from sqlalchemy import select
 from social_service.db.models import UserProfileCache
 from social_service.nats import consumer as consumer_module
 from social_service.nats.consumer import UserProfileConsumer, upsert_profile_cache
+from tests.conftest import make_user_id  # VIT-52: FK auth_user
 
 
 def _envelope(*, user_id, full_name, avatar_id, created=False) -> bytes:
@@ -42,7 +43,7 @@ def _envelope(*, user_id, full_name, avatar_id, created=False) -> bytes:
 class TestUpsertProfileCache:
     @pytest.mark.asyncio
     async def test_insert_when_no_existing_row(self, db_session):
-        user_id = uuid4()
+        user_id = make_user_id()
 
         await upsert_profile_cache(
             db_session, user_id=str(user_id), full_name="Juan", avatar_id="avatar-1",
@@ -57,7 +58,7 @@ class TestUpsertProfileCache:
 
     @pytest.mark.asyncio
     async def test_update_when_existing_row_preserves_aggregate_fields(self, db_session):
-        user_id = uuid4()
+        user_id = make_user_id()
         db_session.add(UserProfileCache(
             user_id=user_id, full_name="Old", avatar_id=None,
             total_cards=15, total_decks=2, primary_game="mtg",
@@ -82,7 +83,7 @@ class TestUpsertProfileCache:
 
     @pytest.mark.asyncio
     async def test_handles_null_optional_fields(self, db_session):
-        user_id = uuid4()
+        user_id = make_user_id()
 
         await upsert_profile_cache(
             db_session, user_id=str(user_id), full_name=None, avatar_id=None,
@@ -103,7 +104,7 @@ class TestProcessMessage:
 
     @pytest.mark.asyncio
     async def test_process_message_acks_and_upserts(self, db_session, monkeypatch):
-        user_id = uuid4()
+        user_id = make_user_id()
 
         @asynccontextmanager
         async def fake_get_session():
